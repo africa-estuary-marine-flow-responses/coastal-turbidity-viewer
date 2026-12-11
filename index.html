@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>African coastal turbidity and river plumes</title>
+<meta name="claude:search" content="Interactive zoomable map of how often the coastal waters of Africa and Madagascar are turbid, from 4 km GlobColour satellite data, 1997 to 2026. Switch between a relative and two fixed turbidity measures, jump to coasts, and read values under the pointer. Each river mouth is a dot coloured by its share of river-plume days or by its trend; clicking one opens charts of its seasonal cycle, year-by-year record, decades and turbidity levels.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a survey chart, calm and exact. IDEA: an admiralty-style coastal chart with a sediment overlay and a river card.
+   PICTURE: the map, filling the page; a river's card opens in the side rail. COLOUR: sea blue, grey land, sediment browns,
+   river-plume brown and a cool blue for falling trends. TYPE: Inter Tight titles, Inter text. LAYOUT: title strip, map + rail. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f9,#0f1720);--ink:light-dark(#14212b,#e6edf2);--mute:light-dark(#5a6a76,#9aabb7);--rule:light-dark(#d5dee5,#2a3946);--panel:light-dark(#ffffff,#16222d);--sea:#cfe0ec;--acc:#9a4a0c;--river:#a8551b;--turb:light-dark(#d9c4a3,#7c6a52);--coast:light-dark(#3b7fa0,#7fc0dc);--up:#b2182b;--down:#2166ac}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:12px max(2vw,14px) 9px;border-bottom:1px solid var(--rule)}
+h1{font:600 clamp(20px,2.3vw,27px)/1.1 "Inter Tight",Inter,sans-serif;margin:0 0 3px;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:14px}
+</style>
+<header>
+  <h1>How often Africa's coast runs turbid, and when its rivers reach the sea</h1>
+  <p id="sub">GlobColour 4 km, 1997–2026. Zoom in, pick a coast, or click a river mouth.</p>
+</header>
+
+<style>
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:minmax(0,1fr);min-height:0}
+#map{background:var(--sea);min-height:420px}
+aside{border-left:1px solid var(--rule);background:var(--panel);padding:14px 16px;overflow:auto;min-height:0}
+aside h2{font:600 13px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 6px;color:var(--mute)}
+aside section{margin-bottom:16px}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:5px 0;cursor:pointer;font-size:14px;line-height:1.35}
+.opt input{margin-top:3px;accent-color:var(--acc)}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.btn{font:500 13px Inter,sans-serif;padding:7px 10px;min-height:36px;border:1px solid var(--rule);background:transparent;color:var(--ink);border-radius:6px;cursor:pointer}
+.btn:hover,.btn:focus-visible{border-color:var(--acc);outline:none}
+.legend div{display:flex;align-items:center;gap:8px;font-size:13px;padding:1px 0}
+.legend i{width:22px;height:12px;border-radius:2px;flex:none}
+.legend i.dot{width:12px;height:12px;border-radius:50%;border:1.2px solid #14212b}
+#read{font-size:13px;color:var(--mute);min-height:52px}
+#read b{color:var(--ink);font:600 21px/1.2 "Inter Tight",Inter,sans-serif;display:block}
+.note{font-size:12px;color:var(--mute)}
+.leaflet-container{font:13px Inter,sans-serif}
+.leaflet-image-layer{image-rendering:pixelated}
+.leaflet-control-scale-line{background:color-mix(in srgb,var(--panel) 85%,transparent);color:var(--ink);border-color:var(--ink);font:12px Inter,sans-serif}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:60vh auto;flex:none}aside{border-left:0;border-top:1px solid var(--rule)}}
+</style>
+<style>
+#river[hidden],#ctrl[hidden]{display:none}
+.rhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rhead h3{font:700 22px/1.15 "Inter Tight",Inter,sans-serif;margin:0}
+.where{color:var(--mute);font-size:13px;margin:2px 0 8px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:13px;color:var(--mute);margin-bottom:8px}
+.facts b{display:block;color:var(--ink);font:600 18px/1.2 "Inter Tight",Inter,sans-serif}
+.badge{display:inline-block;font:600 12px Inter,sans-serif;padding:3px 8px;border-radius:12px;border:1px solid var(--rule)}
+.warn{font-size:13px;border-left:3px solid var(--acc);padding:5px 9px;margin:6px 0;background:light-dark(#fbf3ea,#2a1f16)}
+.ch h4{font:600 14px/1.25 "Inter Tight",Inter,sans-serif;margin:14px 0 1px}
+.ch p{font-size:12.5px;color:var(--mute);margin:0 0 4px}
+.fig{position:relative;height:170px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.key{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--mute)}
+.key i{display:inline-block;width:12px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+svg text{font:11px Inter,sans-serif;fill:var(--mute)}
+</style>
+<main>
+  <div id="map" role="img" aria-label="Map of coastal turbidity frequency with river mouths"></div>
+  <aside>
+    <div id="ctrl">
+      <section><h2>Under the pointer</h2><div id="read">Move over the map or tap it.</div></section>
+      <section><h2>Map</h2>
+        <label class="opt"><input type="radio" name="lay" value="rel" checked><span>At least 2× the same-day coastal background (relative)</span></label>
+        <label class="opt"><input type="radio" name="lay" value="abs5"><span>TSM at least 5 g m⁻³</span></label>
+        <label class="opt"><input type="radio" name="lay" value="abs10"><span>TSM at least 10 g m⁻³</span></label>
+        <div class="legend" id="legend"></div>
+        <p class="note">Share of observed days. Under 2% is left as plain sea; water within 60 km of African land, observed on at least 100 days.</p>
+      </section>
+      <section><h2>River mouths (587 order-4+ rivers)</h2>
+        <label class="opt"><input type="checkbox" id="showdots" checked><span>Show the river mouths</span></label>
+        <label class="opt"><input type="checkbox" id="showriv" checked><span>Show the rivers (Strahler order 6+; 4–5 when zoomed in)</span></label>
+        <label class="opt"><input type="radio" name="dots" value="share" checked><span>Share of days with a river plume</span></label>
+        <label class="opt"><input type="radio" name="dots" value="trend"><span>Trend in river-plume days, 1998–2025</span></label>
+        <div class="legend" id="dotkey"></div>
+      </section>
+      <section><h2>Go to</h2><div class="presets" id="presets"></div></section>
+      <p class="note" id="ver">Version 1.0, December 2026</p>
+      <p class="note">River names: African estuary candidate inventory v1.4 (L. van Niekerk), Natural Earth, else GeoNames (CC-BY 4.0; stream at the outlet, a waterbody, or the nearest town). TSM from GlobColour Rrs670 (<a href="https://doi.org/10.1016/j.rse.2009.11.022">Nechad et al. 2010</a>); background per distance from the coast within about 300 km. A river plume day: the mouth at least 2× its background and at least 2× the coast 8–30 km either side. Rivers: coastal-strahler4 catchments (L. van Niekerk) from HydroRIVERS v1.0 (Lehner and Grill 2013). Ocean colour: E.U. Copernicus Marine Service Information (doi:10.48670/moi-00280). Land and borders: Natural Earth.</p>
+    </div>
+
+    <div id="river" hidden>
+      <button class="btn" id="back" type="button">← Back to the map controls</button>
+      <div class="rhead" style="margin-top:10px"><h3 id="rname"></h3><span class="badge" id="rtrend"></span></div>
+      <div class="where" id="rwhere"></div>
+      <div class="facts" id="rfacts"></div>
+      <div id="rwarn"></div>
+      <div class="ch">
+        <h4>When does the river reach the sea?</h4>
+        <p>Share of observed days per calendar month: median over the years; line = middle 80% of years.</p>
+        <div class="fig"><svg id="c-season"></svg></div>
+        <div class="key"><span><i style="background:var(--river)"></i>River plume</span><span><i style="background:var(--turb)"></i>Turbid at the mouth, any cause</span></div>
+        <h4>Year by year</h4>
+        <p id="ytext"></p>
+        <div class="fig"><svg id="c-years"></svg></div>
+        <div class="key"><span><i style="background:var(--river)"></i>River plume share</span><span><i style="background:var(--coast);height:2px"></i>Coast either side turbid</span><span><i style="background:var(--mute);height:2px"></i>Trend</span></div>
+        <h4>Has the season changed?</h4>
+        <p>River plume share by calendar month, median of each decade.</p>
+        <div class="fig"><svg id="c-dec"></svg></div>
+        <div class="key" id="deckey"></div>
+        <h4>How turbid</h4>
+        <p>Share of observed days with the mouth above 5, 10 and 20 g m⁻³, by month.</p>
+        <div class="fig"><svg id="c-abs"></svg></div>
+        <div class="key"><span><i style="background:#e9cfb4"></i>&gt; 5</span><span><i style="background:#c98a55"></i>&gt; 10</span><span><i style="background:#7a3810"></i>&gt; 20 g m⁻³</span></div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const PRESETS=[["All of Africa",[[-36,-19],[38,54]]],["Maghreb",[[30,-11],[38,12]]],["Nile delta",[[30.5,28.5],[32.2,33]]],["Red Sea",[[12,32],[30,44]]],
+ ["Horn of Africa",[[-2,40],[13,52]]],["Kenya and Tanzania",[[-11,38],[-1.5,42.5]]],["Mozambique",[[-27,32],[-10,41]]],["Madagascar",[[-26,42.5],[-11.5,51]]],
+ ["South Africa",[[-35,16],[-26,33.5]]],["Namibia and Angola",[[-29,10.5],[-5,18]]],["Congo",[[-8,10.5],[-4,14]]],["Gulf of Guinea",[[-1,1],[7,11]]],
+ ["Niger delta",[[3.8,4.5],[6.5,9]]],["West Africa",[[4,-18],[16,-7]]],["Banc d'Arguin",[[18,-18],[22,-15.5]]]];
+const TR={"rising":["#b2182b","Rising"],"falling":["#2166ac","Falling"],"no clear trend":["#ffffff","No clear trend"],
+ "unclear":["#c9c9c9","Unclear (fails a check)"],"too few years":["#6f7880","Too few clear years"],"not observable":["transparent","Not observable at 4 km"]};
+const SH=[[0.05,"#f2f0f7"],[0.1,"#cbc9e2"],[0.2,"#9e9ac8"],[0.35,"#756bb1"],[1.01,"#54278f"]];
+const M=['J','F','M','A','M','J','J','A','S','O','N','D'];
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=v=>v==null?'–':Math.round(v*100)+'%';
+const map=L.map('map',{zoomControl:true,attributionControl:false,minZoom:3,maxZoom:11,zoomSnap:0.5}).fitBounds(PRESETS[0][1]);
+const sub=document.getElementById('sub'),read=document.getElementById('read');
+{const v=document.getElementById('ver');if(v.textContent.includes('__'))v.textContent='Development version (not a public release)';}
+const mapRO=new ResizeObserver(()=>map.invalidateSize());mapRO.observe(document.getElementById('map'));
+const pres=document.getElementById('presets');
+pres.innerHTML=PRESETS.map((p,i)=>`<button class="btn" type="button" data-i="${i}">${esc(p[0])}</button>`).join('');
+pres.addEventListener('click',e=>{const b=e.target.closest('button');if(b)map.fitBounds(PRESETS[+b.dataset.i][1])});
+for(const [n,z] of Object.entries({land:410,riv:415,over:420,line:430,pts:440}))map.createPane(n).style.zIndex=z;
+L.control.scale({metric:true,imperial:false,maxWidth:160,position:'bottomleft'}).addTo(map);
+let G=null,overlays={},cur='rel',dotMode='share',MO=[],marks=[],chunks={},R=null;
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const shareCol=v=>v==null?'#8d969d':SH.find(s=>v<s[0])[1];
+function dotStyle(p){
+  if(!p.placed||p.trend==='not observable')return {radius:3,color:'#6b747b',weight:1,fillOpacity:0,dashArray:'2 2'};
+  const r=p.dis?Math.max(3.5,Math.min(9,2+Math.log10(p.dis+1)*1.8)):3.5;
+  const f=dotMode==='trend'?TR[p.trend][0]:shareCol(p.river_share);
+  return {radius:r,color:'#14212b',weight:1,fillColor:f,fillOpacity:1,dashArray:null}}
+function dotKey(){
+  const k=document.getElementById('dotkey');
+  k.innerHTML=dotMode==='trend'
+   ?Object.values(TR).map(([c,l])=>`<div><i class="dot" style="background:${c}"></i>${esc(l)}</div>`).join('')
+   :SH.map((s,i)=>`<div><i class="dot" style="background:${s[1]}"></i>${i?Math.round(SH[i-1][0]*100):0}–${Math.min(100,Math.round(s[0]*100))}% of days</div>`).join('');
+  k.innerHTML=k.innerHTML.replace(/<div><i class="dot" style="background:transparent"><\/i>[^<]*<\/div>/,'')+
+    `<div><i class="dot" style="background:transparent;border-style:dashed;border-color:#6b747b"></i>Not observable at 4 km</div>`;
+  k.innerHTML+=`<p class="note">Dot size: modelled mean river flow (HydroRIVERS/WaterGAP, 1971–2000). Click a dot for its charts.</p>`}
+let rivMajor=null,rivMinor=null;
+const rivStyle=f=>({color:'#2f6f93',weight:f.properties.ord>=8?2.2:f.properties.ord>=6?1.4:0.8,opacity:.85});
+function rivers(){const on=document.getElementById('showriv').checked;
+  for(const [l,show] of [[rivMajor,on],[rivMinor,on&&map.getZoom()>=6]]){if(!l)continue;if(show)l.addTo(map);else map.removeLayer(l)}}
+document.getElementById('showriv').addEventListener('change',rivers);map.on('zoomend',rivers);
+Promise.all(['rivers_major.geojson','rivers_minor.geojson'].map(f=>fetch(f).then(r=>r.json()))).then(([a,b])=>{
+  rivMajor=L.geoJSON(a,{pane:'riv',style:rivStyle,interactive:false});rivMinor=L.geoJSON(b,{pane:'riv',style:rivStyle,interactive:false});rivers()}).catch(()=>{});
+Promise.all(['grid.json','land.geojson','borders.geojson','mouths.json'].map(f=>fetch(f).then(r=>r.json()))).then(([g,land,borders,mouths])=>{
+  const m=g.meta;
+  sub.textContent=`GlobColour 4 km, ${m.years}. Zoom in, pick a coast, or click a river mouth.`;
+  L.geoJSON(land,{pane:'land',style:{color:'#7d8790',weight:0.6,fillColor:'#c9cdd1',fillOpacity:1},interactive:false}).addTo(map);
+  for(const k of ['rel','abs5','abs10'])overlays[k]=L.imageOverlay(k+'.png',m.bounds,{pane:'over',opacity:1,interactive:false});
+  overlays.rel.addTo(map);
+  L.geoJSON(borders,{pane:'line',style:{color:'#55606a',weight:0.7,dashArray:'4 3'},interactive:false}).addTo(map);
+  MO=mouths;
+  marks=MO.map(p=>{const mk=L.circleMarker([p.lat,p.lon],{pane:'pts',...dotStyle(p)});
+    mk.bindTooltip(p.name||`Unnamed river (${p.country})`,{direction:'right',offset:[6,0]});
+    mk.on('click',()=>openRiver(p));return mk});
+  dotLayer=L.layerGroup(marks).addTo(map);
+  G={m,idx:new Uint32Array(b64(g.idx).buffer),vals:{rel:b64(g.rel),abs5:b64(g.abs5),abs10:b64(g.abs10)}};
+  document.getElementById('legend').innerHTML=m.colors.map((c,i)=>`<div><i style="background:${c}"></i>${Math.round(m.levels[i]*100)}–${Math.round(m.levels[i+1]*100)}%</div>`).join('');
+  dotKey();
+  const h=location.hash.slice(1),hp=MO.find(p=>p.catch_id===h);
+  if(hp){map.setView([hp.lat,hp.lon],8);openRiver(hp)}
+}).catch(()=>{sub.textContent='The map data could not be loaded.'});
+document.querySelectorAll('input[name=lay]').forEach(r=>r.addEventListener('change',()=>{
+  if(!G)return;map.removeLayer(overlays[cur]);cur=r.value;overlays[cur].addTo(map);show(lastLL)}));
+let dotLayer=null;
+document.getElementById('showdots').addEventListener('change',e=>{if(!dotLayer)return;
+  if(e.target.checked)dotLayer.addTo(map);else map.removeLayer(dotLayer);
+  document.querySelectorAll('input[name=dots]').forEach(x=>x.disabled=!e.target.checked)});
+document.querySelectorAll('input[name=dots]').forEach(r=>r.addEventListener('change',()=>{
+  dotMode=r.value;marks.forEach((mk,i)=>mk.setStyle(dotStyle(MO[i])));dotKey()}));
+let lastLL=null;
+function lookup(ll){
+  const {m,idx,vals}=G,iy=Math.round((m.lat0-ll.lat)/m.res),ix=Math.round((ll.lng-m.lon0)/m.res);
+  if(iy<0||ix<0||iy>=m.ny||ix>=m.nx)return null;
+  const k=iy*m.nx+ix;let lo=0,hi=idx.length-1;
+  while(lo<=hi){const md=(lo+hi)>>1;if(idx[md]===k){const v=vals[cur][md];return v===255?null:v/200}if(idx[md]<k)lo=md+1;else hi=md-1}
+  return null}
+function show(ll){
+  if(!ll||!G)return;lastLL=ll;
+  const v=lookup(ll),pos=`${Math.abs(ll.lat).toFixed(2)}°${ll.lat<0?'S':'N'}, ${Math.abs(ll.lng).toFixed(2)}°${ll.lng<0?'W':'E'}`;
+  read.innerHTML='';const b=document.createElement('b');b.textContent=v==null?'no value':(v*100).toFixed(1)+'% of days';
+  read.append(b,document.createTextNode(v==null?pos+' (land, open sea or too few days)':pos))}
+map.on('mousemove',e=>show(e.latlng));map.on('click',e=>show(e.latlng));
+
+// ------------------------------------------------------------ river card
+const ctrl=document.getElementById('ctrl'),riv=document.getElementById('river');
+document.getElementById('back').addEventListener('click',()=>{riv.hidden=true;ctrl.hidden=false;R=null;try{history.replaceState(null,'',location.pathname)}catch(e){}});
+window.addEventListener('hashchange',()=>{const p=MO.find(q=>q.catch_id===location.hash.slice(1));if(p){map.setView([p.lat,p.lon],8);openRiver(p)}});
+async function openRiver(p){
+  ctrl.hidden=true;riv.hidden=false;
+  try{history.replaceState(null,'','#'+p.catch_id)}catch(e){}
+  document.getElementById('rname').textContent=p.name||'Unnamed river';
+  document.getElementById('rwhere').textContent=(p.name_source&&p.name_source!=='inventory or Natural Earth'?`Name: ${p.name_source} · `:'')+`${p.country} · outlet ${Math.abs(p.lat).toFixed(2)}°${p.lat<0?'S':'N'} ${Math.abs(p.lon).toFixed(2)}°${p.lon<0?'W':'E'}`+(p.dis!=null?` · modelled mean flow ${p.dis.toLocaleString()} m³/s (HydroRIVERS/WaterGAP, 1971–2000)`:'');
+  const tb=document.getElementById('rtrend');tb.textContent=TR[p.trend][1];
+  const warn=document.getElementById('rwarn'),facts=document.getElementById('rfacts');
+  document.querySelectorAll('#river .ch').forEach(x=>x.hidden=!p.placed||p.chunk==null);
+  if(!p.placed||p.chunk==null){facts.innerHTML='';warn.innerHTML=`<p class="warn">No observed water is reached from this outlet within about 60 km over water at 4 km (cloud, or a mouth inside an estuary or bay too narrow for GlobColour), so there are no charts.</p>`;R=null;return}
+  facts.innerHTML='<span>Loading…</span>';warn.innerHTML='';
+  if(!chunks[p.chunk])chunks[p.chunk]=fetch(`rivers_${p.chunk}.json`).then(r=>r.json());
+  const all=await chunks[p.chunk];R=all[p.catch_id];if(!R)return;
+  facts.innerHTML=`<span><b>${R.obs_days.toLocaleString()}</b>observed days</span><span><b>${pct(R.river_share)}</b>with a river plume</span>`+
+    `<span><b>${pct(R.turbid_share)}</b>turbid at the mouth</span><span><b>${R.obs_per_month}</b>clear days a month</span>`;
+  warn.innerHTML=R.notes.map(n=>`<p class="warn">${esc(n)}</p>`).join('');
+  const t=R.tests,yt=document.getElementById('ytext');
+  yt.textContent=R.trend==='rising'||R.trend==='falling'
+   ?`${R.trend==='rising'?'More':'Fewer'} river plume days over time: ${(t.slope_all*100).toFixed(1)} percentage points per decade (p ${t.p_all.toFixed(3)}), also from 2003, and not seen on the coast either side. It says plumes reached the sea ${R.trend==='rising'?'more':'less'} often, not why.`
+   :R.trend==='unclear'?`A change over time (${(t.slope_all*100).toFixed(1)} points per decade, p ${t.p_all.toFixed(3)}) that cannot be told apart from changes in the satellite record: ${R.trend_why}.`
+   :R.trend==='too few years'?'Too few years with at least 60 clear days to test for a trend.'
+   :`No clear trend over 1998–2025 (${t.slope_all==null?'–':(t.slope_all*100).toFixed(1)} points per decade, p ${t.p_all==null?'–':t.p_all.toFixed(2)}). Bars: share of observed days per year.`;
+  draw()}
+function axes(W,H,p,ymax,f,n){let s='';for(let i=0;i<=n;i++){const v=ymax*i/n,y=H-p.b-(H-p.t-p.b)*i/n;
+  s+=`<line x1="${p.l}" x2="${W-p.r}" y1="${y}" y2="${y}" stroke="${css('--rule')}"/><text x="${p.l-5}" y="${y+4}" text-anchor="end">${f(v)}</text>`}return s}
+const line=(pts,c,w,dash)=>`<polyline fill="none" stroke="${c}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:''} points="${pts.filter(q=>q[1]!=null&&isFinite(q[1])).map(q=>q.join(',')).join(' ')}"/>`;
+function frame(id){const s=document.getElementById(id),W=s.clientWidth,H=s.clientHeight;return [s,W,H]}
+function months(s,W,H,p,bw){let g='';for(let i=0;i<12;i++)g+=`<text x="${p.l+(i+.5)*bw}" y="${H-5}" text-anchor="middle">${M[i]}</text>`;return g}
+function season(){const [s,W,H]=frame('c-season');if(W<60)return;const r=R.season,p={l:34,r:4,t:6,b:20},bw=(W-p.l-p.r)/12,Y=v=>H-p.b-(H-p.t-p.b)*(v??0);
+  let g=axes(W,H,p,1,pct,4);
+  for(let i=0;i<12;i++){const x=p.l+i*bw;
+    if(r.turbid[i]!=null)g+=`<rect x="${x+bw*.1}" y="${Y(r.turbid[i])}" width="${bw*.8}" height="${Y(0)-Y(r.turbid[i])}" fill="${css('--turb')}" opacity=".6" rx="1.5"/>`;
+    if(r.river[i]!=null)g+=`<rect x="${x+bw*.27}" y="${Y(r.river[i])}" width="${bw*.46}" height="${Y(0)-Y(r.river[i])}" fill="${css('--river')}" rx="1.5"/>`;
+    if(r.p10[i]!=null)g+=`<line x1="${x+bw/2}" x2="${x+bw/2}" y1="${Y(r.p10[i])}" y2="${Y(r.p90[i])}" stroke="${css('--ink')}" stroke-width="1.4"/>`}
+  s.innerHTML=g+months(s,W,H,p,bw)}
+function years(){const [s,W,H]=frame('c-years');if(W<60)return;const y=R.yearly,p={l:34,r:4,t:6,b:20},x0=1997.5,x1=2026.5,
+  X=t=>p.l+(W-p.l-p.r)*(t-x0)/(x1-x0),Y=v=>H-p.b-(H-p.t-p.b)*v,bw=(W-p.l-p.r)/(x1-x0);
+  let g=axes(W,H,p,1,pct,4);
+  y.y.forEach((t,i)=>{if(y.river[i]!=null)g+=`<rect x="${X(t)-bw*.38}" y="${Y(y.river[i])}" width="${bw*.76}" height="${Y(0)-Y(y.river[i])}" fill="${css('--river')}"/>`});
+  g+=line(y.y.map((t,i)=>[X(t),y.coast[i]==null?null:Y(y.coast[i])]),css('--coast'),1.6);
+  const t=R.tests;if(t.slope_all!=null&&y.y.length){const n=y.river.filter(v=>v!=null),xs=y.y.filter((_,i)=>y.river[i]!=null);
+    const xm=(xs[0]+xs.at(-1))/2,ym=[...n].sort((a,b)=>a-b)[n.length>>1];
+    g+=line([[X(xs[0]),Y(ym+t.slope_all/10*(xs[0]-xm))],[X(xs.at(-1)),Y(ym+t.slope_all/10*(xs.at(-1)-xm))]],css('--mute'),1.6,'5 3')}
+  for(let k=2000;k<=2025;k+=(W<330?10:5))g+=`<text x="${X(k)}" y="${H-5}" text-anchor="middle">${k}</text>`;
+  s.innerHTML=g}
+function decades(){const [s,W,H]=frame('c-dec');if(W<60)return;const d=R.decades,ks=Object.keys(d),p={l:34,r:4,t:6,b:20},bw=(W-p.l-p.r)/12,Y=v=>H-p.b-(H-p.t-p.b)*v;
+  const cols=['#d9b38c','#a8551b','#4a1d05'];let g=axes(W,H,p,1,pct,4);
+  ks.forEach((k,j)=>g+=line(d[k].map((v,i)=>[p.l+(i+.5)*bw,v==null?null:Y(v)]),cols[j],2.2));
+  document.getElementById('deckey').innerHTML=ks.map((k,j)=>`<span><i style="background:${cols[j]};height:3px"></i>${esc(k)}</span>`).join('');
+  s.innerHTML=g+months(s,W,H,p,bw)}
+function absC(){const [s,W,H]=frame('c-abs');if(W<60)return;const r=R.season,p={l:34,r:4,t:6,b:20},bw=(W-p.l-p.r)/12,Y=v=>H-p.b-(H-p.t-p.b)*(v??0);
+  const cols=['#e9cfb4','#c98a55','#7a3810'];let g=axes(W,H,p,1,pct,4);
+  ['a5','a10','a20'].forEach((k,j)=>{for(let i=0;i<12;i++){if(r[k][i]==null)continue;const x=p.l+i*bw+bw*(.12+j*.26);
+    g+=`<rect x="${x}" y="${Y(r[k][i])}" width="${bw*.23}" height="${Y(0)-Y(r[k][i])}" fill="${cols[j]}" rx="1"/>`}});
+  s.innerHTML=g+months(s,W,H,p,bw)}
+function draw(){if(!R||riv.hidden)return;season();years();decades();absC()}
+const ro=new ResizeObserver(draw);document.querySelectorAll('#river svg').forEach(x=>ro.observe(x));
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+</script>
+</body>
+</html>
