@@ -1,5 +1,7 @@
 # Coastal turbidity and river plumes of Africa
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25092076.svg)](https://doi.org/10.5281/zenodo.25092076)
+
 **Open the viewer: https://africa-estuary-marine-flow-responses.github.io/coastal-turbidity-viewer/**
 
 An interactive map of how often the coastal waters of Africa and Madagascar are turbid, and of when
@@ -69,11 +71,12 @@ CSIR/SPLS/CSys/PGR/2025/0008/B. Stellenbosch, South Africa.
 ## How to cite
 
 Smith, M.E. and van Niekerk, L. (2026). Coastal turbidity and river plumes of Africa
-(viewer, version 1.0). Council for Scientific and Industrial Research. https://africa-estuary-marine-flow-responses.github.io/coastal-turbidity-viewer/
+(viewer, version 1.0). Council for Scientific and Industrial Research. https://doi.org/10.5281/zenodo.25092076
 
 ## Versions
 
-The version shown in the viewer's panel matches a release of this repository; `CHANGELOG.md` says
+The version shown in the viewer's panel matches a release of this repository, each archived on
+Zenodo with its own DOI (version 1.0: https://doi.org/10.5281/zenodo.25092076); `CHANGELOG.md` says
 what changed. Earlier versions stay available under the repository's releases. A new minor version
 (1.1, 1.2 …) means updated data with the same method; a new major version (2.0) means a change of
 method.

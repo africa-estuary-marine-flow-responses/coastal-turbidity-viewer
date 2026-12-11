@@ -9,3 +9,5 @@ same method; 2.0 = change of method.
   (September 1997 to November 2026); cards for 581 of 587 river mouths of Strahler order 4 and
   higher (seasonal cycle, year by year, decades, turbidity levels, trend test); river lines,
   river names, scale bar.
+- Archived on Zenodo: https://doi.org/10.5281/zenodo.25092076 (DOI added to the README and
+  Zenodo metadata file after the release; no data changed).

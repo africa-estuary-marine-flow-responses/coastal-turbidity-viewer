@@ -1,0 +1,37 @@
+{
+  "title": "Coastal turbidity and river plumes of Africa (viewer and data)",
+  "upload_type": "dataset",
+  "description": "Interactive map of how often the coastal waters of Africa and Madagascar are turbid, with a card for each of 587 river mouths of Strahler order 4 and higher (seasonal cycle of river-plume days, year-by-year record, decades, turbidity levels, trend test), from Copernicus-GlobColour 4 km daily ocean colour, September 1997 to November 2026. Viewer: https://africa-estuary-marine-flow-responses.github.io/coastal-turbidity-viewer/. Data under CC-BY 4.0; viewer code under MIT.",
+  "creators": [
+    {
+      "name": "Smith, Marie E.",
+      "affiliation": "Council for Scientific and Industrial Research (CSIR), South Africa"
+    },
+    {
+      "name": "van Niekerk, Lara",
+      "affiliation": "Council for Scientific and Industrial Research (CSIR), South Africa"
+    }
+  ],
+  "license": "cc-by-4.0",
+  "keywords": [
+    "river plumes",
+    "coastal turbidity",
+    "estuaries",
+    "Africa",
+    "ocean colour",
+    "GlobColour",
+    "suspended matter"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.48670/moi-00280",
+      "relation": "isDerivedFrom",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.1016/j.rse.2009.11.022",
+      "relation": "references",
+      "scheme": "doi"
+    }
+  ]
+}
