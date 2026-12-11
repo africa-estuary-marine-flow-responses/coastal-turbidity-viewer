@@ -3,6 +3,10 @@
 Newest first. Versions: 1.0.1 = wording or fixes, no numbers change; 1.1 = new or corrected data,
 same method; 2.0 = change of method.
 
+## 1.0.1 – December 2026
+
+- Citation (with Copy button), licence and contacts at the bottom of the viewer's panel. No data changed.
+
 ## 1.0 – December 2026
 
 - First public version. Coastal turbidity of Africa and Madagascar from Copernicus-GlobColour 4 km
