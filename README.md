@@ -71,7 +71,7 @@ CSIR/SPLS/CSys/PGR/2025/0008/B. Stellenbosch, South Africa.
 ## How to cite
 
 Smith, M.E. and van Niekerk, L. (2026). Coastal turbidity and river plumes of Africa
-(viewer, version 1.0.1). Council for Scientific and Industrial Research. https://doi.org/10.5281/zenodo.25092075
+(viewer, version 1.1). Council for Scientific and Industrial Research. https://doi.org/10.5281/zenodo.25092075
 
 This DOI always leads to the newest version. To cite one version exactly, use its own DOI
 (version 1.0: https://doi.org/10.5281/zenodo.25092076).
